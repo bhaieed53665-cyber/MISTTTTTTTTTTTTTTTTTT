@@ -74,12 +74,13 @@ class SubscriptionBot(discord.Client):
     async def _before_expiry(self):
         await self.wait_until_ready()
 
-    async def expire_subscription(self, sub):
+    async def expire_subscription(self, sub, *, expired: bool = True):
+        """expired=True: انتهاء طبيعي (يرسل رسالة خاص). expired=False: إلغاء يدوي من الإدارة."""
         guild = self.get_guild(config.GUILD_ID)
         if guild is None:
             return
         user_id = sub["user_id"]
-        reason = "انتهاء الاشتراك"
+        reason = "انتهاء الاشتراك" if expired else "إلغاء الاشتراك"
         role = guild.get_role(sub["role_id"])
         role_name = role.name if role else sub["role_name"]
         member = guild.get_member(user_id)
@@ -131,12 +132,14 @@ class SubscriptionBot(discord.Client):
             except discord.HTTPException:
                 user = None
         if user:
-            try:
-                await user.send(EXPIRED_DM)
-            except discord.HTTPException:
-                pass  # الخاص مسكّر
-            await self.send_log("⌛ انتهاء اشتراك", RED, user, role_name, "انتهى الاشتراك")
-        log.info("subscription expired for %s", user_id)
+            if expired:
+                try:
+                    await user.send(EXPIRED_DM)
+                except discord.HTTPException:
+                    pass  # الخاص مسكّر
+            title, text = ("⌛ انتهاء اشتراك", "انتهى الاشتراك") if expired else ("🗑️ إلغاء اشتراك", "تم إلغاء الاشتراك")
+            await self.send_log(title, RED, user, role_name, text)
+        log.info("subscription %s for %s", "expired" if expired else "removed", user_id)
 
     # ------------------------------------------------------------ log
     async def send_log(self, title: str, color: int, user: discord.abc.User, role_name: str, duration_text: str):
@@ -314,6 +317,19 @@ async def renew_sub(
     embed.add_field(name="ينتهي الآن", value=period_text(new_expiry), inline=False)
     await interaction.followup.send(embed=embed)
     await bot.send_log("🔄 تجديد اشتراك", BLUE, member, role.name, f"{label} (إضافة)\nينتهي: {period_text(new_expiry)}")
+
+
+# ---------------------------------------------------------------- /remove_sub
+@bot.tree.command(name="remove_sub", description="إلغاء اشتراك شخص وسحب رتبته", guild=GUILD)
+@app_commands.describe(member="الشخص")
+@app_commands.check(staff_only)
+async def remove_sub(interaction: discord.Interaction, member: discord.Member):
+    sub = await bot.db.get(member.id)
+    if sub is None:
+        return await interaction.response.send_message(f"❌ {member.mention} ما عنده اشتراك فعال.", ephemeral=True)
+    await interaction.response.defer()
+    await bot.expire_subscription(sub, expired=False)
+    await interaction.followup.send(f"✅ تم إلغاء اشتراك {member.mention} وسحب الرتبة منه ومن كل اللي أضافهم.")
 
 
 # ---------------------------------------------------------------- /roles_panel
