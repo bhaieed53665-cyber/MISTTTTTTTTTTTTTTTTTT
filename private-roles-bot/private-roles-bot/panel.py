@@ -12,14 +12,18 @@ log = logging.getLogger("subs-bot.panel")
 # action -> (label, emoji, style, row)  — كل الأزرار بلون واحد (رمادي داكن) وبدون إيموجي
 _STYLE = discord.ButtonStyle.secondary
 ACTIONS = {
+    # الصف 0: الرتبة
     "rename":      ("تغيير اسم الرتبة",       None, _STYLE, 0),
     "members":     ("إضافة أو إزالة شخص",     None, _STYLE, 0),
-    "duration":    ("مدة الاشتراك",           None, _STYLE, 0),
+    # الصف 1: الأيقونة
     "add_icon":    ("إضافة أيقونة",           None, _STYLE, 1),
     "remove_icon": ("إزالة الأيقونة",         None, _STYLE, 1),
+    # الصف 2: الروم الصوتي
     "create_vc":   ("إنشاء روم صوتي",         None, _STYLE, 2),
-    "rename_vc":   ("تغيير اسم الروم الصوتي", None, _STYLE, 2),
     "delete_vc":   ("إزالة الروم الصوتي",     None, _STYLE, 2),
+    # الصف 3: اسم الروم + مدة الاشتراك
+    "rename_vc":   ("تغيير اسم الروم الصوتي", None, _STYLE, 3),
+    "duration":    ("مدة الاشتراك",           None, _STYLE, 3),
 }
 
 
@@ -28,8 +32,7 @@ def build_panel_message() -> tuple[discord.Embed, discord.File]:
     embed = discord.Embed(
         description=(
             "**لوحة التحكم بالرتب الخاصة**\n"
-            "من الأزرار بالأسفل تقدر تخصص رتبتك الخاصة.\n"
-            "*(للمشتركين فقط)*"
+            "من الأزرار بالأسفل تقدر تخصص رتبتك الخاصة."
         ),
         color=config.EMBED_COLOR,
     )
