@@ -1,6 +1,8 @@
 import asyncio
 import logging
+import re
 
+import aiohttp
 import discord
 import emoji as emoji_lib
 
@@ -207,6 +209,18 @@ async def handle_duration(interaction, sub, role):
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
+_CUSTOM_EMOJI = re.compile(r"<a?:\w+:(\d+)>")
+
+
+async def _download(url: str):
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                return await resp.read() if resp.status == 200 else None
+    except (aiohttp.ClientError, asyncio.TimeoutError):
+        return None
+
+
 # ---------------------------------------------------------------- 4) add icon
 async def handle_add_icon(interaction, sub, role):
     if "ROLE_ICONS" not in interaction.guild.features:
@@ -214,7 +228,7 @@ async def handle_add_icon(interaction, sub, role):
             "❌ أيقونات الرتب تحتاج السيرفر يوصل Boost Level 2.", ephemeral=True
         )
     await interaction.response.send_message(
-        "📎 ارسل **صورة** (PNG أو JPG بحجم أقل من 256KB) أو **إيموجي** عادي بهالروم خلال 60 ثانية.",
+        "📎 ارسل **صورة** (PNG أو JPG بحجم أقل من 256KB) أو **إيموجي** (عادي أو من أي سيرفر) بهالروم خلال 60 ثانية.",
         ephemeral=True,
     )
 
@@ -241,8 +255,18 @@ async def handle_add_icon(interaction, sub, role):
             error, icon = None, await att.read()
     else:
         text = msg.content.strip()
+        custom = _CUSTOM_EMOJI.fullmatch(text)
         if emoji_lib.is_emoji(text):
             error, icon = None, text
+        elif custom:
+            # إيموجي من أي سيرفر: نحوله لصورة ونحطه كأيقونة
+            data = await _download(f"https://cdn.discordapp.com/emojis/{custom.group(1)}.png?size=128")
+            if data is None:
+                error = "❌ ما قدرت أحمّل هذا الإيموجي."
+            elif len(data) > config.MAX_ICON_BYTES:
+                error = "❌ حجم الإيموجي أكبر من 256KB."
+            else:
+                error, icon = None, data
         else:
             error = "❌ ارسل صورة أو إيموجي واحد فقط."
 
